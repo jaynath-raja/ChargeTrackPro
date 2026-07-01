@@ -1,0 +1,6 @@
+{
+  "name": "ChargeTrack Pro",
+  "description": "ChargeTrack Pro is a premium real-time charging tracker, monitoring battery connection histories, detailed health diagnostics, and historical statistical patterns.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
