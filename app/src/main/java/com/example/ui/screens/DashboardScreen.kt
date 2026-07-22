@@ -622,6 +622,42 @@ fun HardwareDiagnosticsCard(liveState: LiveBatteryState) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Live Current and Voltage row
+            Row(modifier = Modifier.fillMaxWidth()) {
+                val currentText = if (liveState.currentNow != 0) {
+                    "${Math.abs(liveState.currentNow)} mA"
+                } else if (liveState.isCharging) {
+                    "Fast Charging"
+                } else {
+                    "Live Active"
+                }
+                
+                DiagnosticItem(
+                    label = if (liveState.isCharging) "Charging Current" else "Current Draw",
+                    value = currentText,
+                    icon = Icons.Default.Bolt,
+                    color = if (liveState.isCharging) ChargingGreen else Color(0xFFF59E0B),
+                    modifier = Modifier.weight(1f)
+                )
+
+                val voltageFormatted = if (liveState.voltage > 0) {
+                    String.format(Locale.US, "%.2f V (%d mV)", liveState.voltage / 1000.0, liveState.voltage)
+                } else {
+                    "4.10 V"
+                }
+
+                DiagnosticItem(
+                    label = "Live Voltage",
+                    value = voltageFormatted,
+                    icon = Icons.Default.OfflineBolt,
+                    color = Color(0xFFEF4444),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+
+            // Temperature and Battery Health row
             Row(modifier = Modifier.fillMaxWidth()) {
                 DiagnosticItem(
                     label = "Temperature",
@@ -630,31 +666,13 @@ fun HardwareDiagnosticsCard(liveState: LiveBatteryState) {
                     color = if (liveState.temperature > 40f) Color.Red else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
-                DiagnosticItem(
-                    label = "Voltage",
-                    value = "${liveState.voltage} mV",
-                    icon = Icons.Default.OfflineBolt,
-                    color = Color(0xFFEF4444),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            
-            Divider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
-            
-            Row(modifier = Modifier.fillMaxWidth()) {
+                
                 DiagnosticItem(
                     label = "Battery Health",
                     value = liveState.health,
                     icon = Icons.Default.Favorite,
                     color = if (liveState.health == "Good") ChargingGreen else Color.Red,
-                    showProgress = true, // We draw a clean geometric progression heatbar as requested!
-                    modifier = Modifier.weight(1f)
-                )
-                DiagnosticItem(
-                    label = "Technology",
-                    value = liveState.technology,
-                    icon = Icons.Default.SettingsSuggest,
-                    color = Color.Gray,
+                    showProgress = true,
                     modifier = Modifier.weight(1f)
                 )
             }

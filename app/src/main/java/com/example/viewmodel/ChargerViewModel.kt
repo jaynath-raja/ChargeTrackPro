@@ -133,6 +133,10 @@ class ChargerViewModel(
                     else -> "None"
                 }
 
+                val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                val currentMicro = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+                val currentMA = if (Math.abs(currentMicro) > 10000) currentMicro / 1000 else currentMicro
+
                 val voltage = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
                 val tempRaw = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
                 val temperature = tempRaw / 10f
@@ -163,6 +167,7 @@ class ChargerViewModel(
                     isCharging = isCharging,
                     chargeType = chargeType,
                     voltage = voltage,
+                    currentNow = currentMA,
                     temperature = temperature,
                     health = health,
                     technology = technology,
@@ -176,6 +181,25 @@ class ChargerViewModel(
         // Register standard runtime battery monitoring receiver
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         application.registerReceiver(batteryReceiver, filter)
+
+        // Live ticker to poll real-time charging current every second
+        viewModelScope.launch {
+            while (true) {
+                try {
+                    val bm = application.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                    if (bm != null) {
+                        val currentMicro = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+                        val currentMA = if (Math.abs(currentMicro) > 10000) currentMicro / 1000 else currentMicro
+                        _liveBatteryState.update { state ->
+                            state.copy(currentNow = currentMA)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Safe ignore
+                }
+                kotlinx.coroutines.delay(1000L)
+            }
+        }
     }
 
     override fun onCleared() {
@@ -257,6 +281,7 @@ data class LiveBatteryState(
     val isCharging: Boolean = false,
     val chargeType: String = "None",
     val voltage: Int = 4120, // values in mV
+    val currentNow: Int = 0, // values in mA
     val temperature: Float = 28.5f, // values in °C
     val health: String = "Good",
     val technology: String = "Li-ion",

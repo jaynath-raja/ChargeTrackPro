@@ -44,7 +44,13 @@ class ChargingTrackerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d("ChargingTrackerService", "Service onStartCommand")
+        Log.d("ChargingTrackerService", "Service onStartCommand with action: ${intent?.action}")
+        val action = intent?.action
+        if (action == Intent.ACTION_POWER_CONNECTED || action == Intent.ACTION_POWER_DISCONNECTED) {
+            serviceScope.launch {
+                handlePowerEvent(applicationContext, action)
+            }
+        }
         return START_STICKY
     }
 
@@ -133,17 +139,30 @@ class ChargingTrackerService : Service() {
             else -> "Unknown"
         }
 
+        val voltageMV = batteryStatus?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+        val voltageStr = if (voltageMV > 0) String.format(Locale.US, "%.2fV", voltageMV / 1000.0) else ""
+
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val currentMicro = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        val currentMA = if (Math.abs(currentMicro) > 10000) Math.abs(currentMicro) / 1000 else Math.abs(currentMicro)
+        val currentStr = if (currentMA > 0) "${currentMA}mA" else ""
+
         val notificationIntent = Intent(this, Class.forName("com.example.MainActivity"))
         val pendingIntent = PendingIntent.getActivity(
             this, 0, notificationIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val metricsText = listOfNotNull(
+            if (voltageStr.isNotEmpty()) "Volt: $voltageStr" else null,
+            if (currentStr.isNotEmpty()) "Curr: $currentStr" else null
+        ).joinToString(" | ")
+
         val title = if (isCharging) "⚡ Device Charging: Connected" else "🔋 ChargeTrack Active"
         val content = if (isCharging) {
-            "Battery Level: $percent% ($chargeType charger)"
+            "Battery: $percent% ($chargeType) ${if (metricsText.isNotEmpty()) "• $metricsText" else ""}"
         } else {
-            "Monitoring battery states dynamically in the background."
+            "Battery: $percent% ${if (metricsText.isNotEmpty()) "• $metricsText" else ""} • Background Active"
         }
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -164,11 +183,28 @@ class ChargingTrackerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val batteryStatus: Intent? = registerReceiver(
+            null,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        )
+        val voltageMV = batteryStatus?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+        val voltageStr = if (voltageMV > 0) String.format(Locale.US, "%.2fV", voltageMV / 1000.0) else ""
+
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val currentMicro = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        val currentMA = if (Math.abs(currentMicro) > 10000) Math.abs(currentMicro) / 1000 else Math.abs(currentMicro)
+        val currentStr = if (currentMA > 0) "${currentMA}mA" else ""
+
+        val metricsText = listOfNotNull(
+            if (voltageStr.isNotEmpty()) "Volt: $voltageStr" else null,
+            if (currentStr.isNotEmpty()) "Curr: $currentStr" else null
+        ).joinToString(" | ")
+
         val title = if (isCharging) "⚡ Device Charging: Connected" else "🔋 ChargeTrack Active"
         val content = if (isCharging) {
-            "Battery Level: $batteryPercent% ($chargeType charger)"
+            "Battery: $batteryPercent% ($chargeType) ${if (metricsText.isNotEmpty()) "• $metricsText" else ""}"
         } else {
-            "Monitoring battery states dynamically in the background."
+            "Battery: $batteryPercent% ${if (metricsText.isNotEmpty()) "• $metricsText" else ""} • Background Active"
         }
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)

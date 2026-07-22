@@ -72,6 +72,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        startTrackingService()
+    }
+
     private fun startTrackingService() {
         try {
             val serviceIntent = Intent(this, ChargingTrackerService::class.java)
